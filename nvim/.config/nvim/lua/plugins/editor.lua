@@ -1,4 +1,49 @@
 return {
+  {
+    url = "https://codeberg.org/andyg/leap.nvim",
+    config = function()
+      local leap = require("leap")
+      leap.opts.equivalence_classes = { " \t\r\n", "aáàãâ", "eéê", "oóôõ", "ií", "uú" }
+
+      vim.keymap.set({ "n", "x", "o" }, "s", "<Plug>(leap)")
+      vim.keymap.set("n", "S", "<Plug>(leap-from-window)")
+    end,
+  },
+  {
+    "kylechui/nvim-surround",
+    version = "*",
+    init = function()
+      vim.g.nvim_surround_no_visual_mappings = true
+    end,
+    keys = {
+      { "<C-g>s", nil, mode = "i" },
+      { "<C-g>S", nil, mode = "i" },
+      { "ys", nil, mode = "n" },
+      { "yss", nil, mode = "n" },
+      { "yS", nil, mode = "n" },
+      { "ySS", nil, mode = "n" },
+      { "<leader>s", "<Plug>(nvim-surround-visual)", mode = "x", desc = "Add a surrounding pair around a visual selection" },
+      { "g<leader>s", "<Plug>(nvim-surround-visual-line)", mode = "x", desc = "Add a surrounding pair around a visual selection, on new lines" },
+      { "ds", nil, mode = "n" },
+      { "cs", nil, mode = "n" },
+      { "cS", nil, mode = "n" },
+    },
+  },
+  {
+    "chrisgrieser/nvim-spider",
+    keys = {
+      { "w", "<cmd>lua require('spider').motion('w')<CR>", mode = { "n", "o", "x" }, desc = "Spider-w" },
+      { "e", "<cmd>lua require('spider').motion('e')<CR>", mode = { "n", "o", "x" }, desc = "Spider-e" },
+      { "b", "<cmd>lua require('spider').motion('b')<CR>", mode = { "n", "o", "x" }, desc = "Spider-b" },
+      { "ge", "<cmd>lua require('spider').motion('ge')<CR>", mode = { "n", "o", "x" }, desc = "Spider-ge" },
+    },
+  },
+  {
+    "mcauley-penney/visual-whitespace.nvim",
+    event = "ModeChanged *:[vV]",
+    config = true,
+  },
+  {
     "windwp/nvim-autopairs",
     dependencies = { "hrsh7th/nvim-cmp" },
     event = "InsertEnter",
@@ -68,4 +113,27 @@ return {
       local cmp = require("cmp")
       cmp.event:on("confirm_done", cmp_autopairs.on_confirm_done())
     end,
-  }
+  },
+  {
+    "gbprod/substitute.nvim",
+    keys = {
+      { "cx", nil },
+      { "cxx", nil },
+      { "X", nil, mode = "v" },
+      { "cxc", nil },
+    },
+    config = function()
+      require("substitute").setup()
+      vim.keymap.set("n", "cx", require("substitute.exchange").operator, { noremap = true })
+      vim.keymap.set("n", "cxx", require("substitute.exchange").line, { noremap = true })
+      vim.keymap.set("v", "X", require("substitute.exchange").visual, { noremap = true })
+      vim.keymap.set("n", "cxc", require("substitute.exchange").cancel, { noremap = true })
+    end,
+  },
+  {
+    "mbbill/undotree",
+    keys = {
+      { "<leader>uu", vim.cmd.UndotreeToggle },
+    },
+  },
+}

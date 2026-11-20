@@ -12,25 +12,21 @@ vim.opt.autoread = true
 vim.opt.so = 7
 
 -- Disable unused providers
-
 vim.g.loaded_python3_provider = 0
-
 vim.g.loaded_perl_provider = 0
-
 vim.g.loaded_node_provider = 0
-
 vim.g.loaded_ruby_provider = 0
 
--- Copys to clipboard
+-- Copy to clipboard
 vim.schedule(function()
   vim.opt.clipboard = "unnamedplus"
 end)
 
--- Sets leader
+-- Set leader
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
 
--- Better spliting
+-- Better splitting
 vim.opt.splitbelow = true
 vim.opt.splitright = true
 
@@ -38,7 +34,7 @@ vim.opt.splitright = true
 vim.opt.nu = true
 vim.opt.rnu = true
 
--- Doesn't show mode
+-- Don't show mode
 vim.opt.showmode = false
 
 -- Set encoding
@@ -57,38 +53,13 @@ vim.opt.inccommand = "split"
 -- Decrease updatetime
 vim.opt.updatetime = 250
 
--- keep cursor in the same indent level
+-- Keep cursor in the same indent level
 vim.opt.breakindent = true
 
 -- Set undofile
 vim.opt.undofile = true
 
--- Highlight when yanking (copying) text
-vim.api.nvim_create_autocmd("TextYankPost", {
-  desc = "Highlight when yanking (copying) text",
-  group = vim.api.nvim_create_augroup("highlight-yank", { clear = true }),
-  callback = function()
-    vim.hl.on_yank({ higroup = "IncSearch", timeout = 300 })
-  end,
-})
-
--- Setup lazy plugin to load plugins
-local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
-if not vim.uv.fs_stat(lazypath) then
-  vim.fn.system({
-    "git",
-    "clone",
-    "--filter=blob:none",
-    "https://github.com/folke/lazy.nvim.git",
-    "--branch=stable",
-    lazypath,
-  })
-end
-vim.opt.rtp:prepend(lazypath)
-
-require("lazy").setup({ spec = "plugins", change_detection = { notify = false }, rocks = { enabled = false } })
-
--- LSP signs
+-- LSP diagnostic signs
 vim.diagnostic.config({
   signs = {
     text = {

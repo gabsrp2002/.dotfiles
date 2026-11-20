@@ -8,7 +8,7 @@ end
 
 local opts = { silent = true }
 
--- Fast saving and quiting
+-- Fast saving and quitting
 map("n", "<leader><leader>", ":silent! w<CR>", opts)
 map("n", "<leader>w", ":w !sudo tee %", opts) -- Saves with sudo
 map("n", "<leader>q", ":q<CR>", opts)
@@ -66,7 +66,7 @@ vim.api.nvim_create_user_command("Chill", function()
   end)
 end, { nargs = 0 })
 
--- Lsp keybinds
+-- LSP keybinds
 map("n", "gD", vim.lsp.buf.declaration, opts)
 map("n", "K", vim.lsp.buf.hover, opts)
 map("n", "<leader>do", vim.diagnostic.open_float, opts)
