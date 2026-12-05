@@ -7,7 +7,8 @@
 # Animations stay on (main reason for migrating off Aerospace).
 animate = true
 animation_duration = 0.3
-animation_fps = 120.0
+# Follow each display's native refresh opportunities automatically.
+animation_fps = 0.0
 
 # Manage new macOS spaces by default (matches Aerospace behavior).
 default_disable = false
@@ -40,7 +41,10 @@ hot_reload = true
 # without changing the window set) and layout_changed (column-width/geometry
 # changes, e.g. Alt+F) so window icons refresh.
 run_on_start = [
-  "sketchybar",
+  # Launch/ensure the source-built SketchyBar via its own LaunchAgent so it
+  # does not inherit Rift.app's TCC bundle identity (which crashes blueutil
+  # because Rift.app lacks NSBluetoothAlwaysUsageDescription).
+  "sh -c 'launchctl kickstart gui/$(id -u)/com.local.sketchybar'",
   "rift-cli subscribe cli --event workspace_changed --command sh --args -c --args 'sketchybar --trigger rift_workspace_changed'",
   "rift-cli subscribe cli --event windows_changed --command sh --args -c --args 'sketchybar --trigger rift_windows_changed'",
   "rift-cli subscribe cli --event focused_window_changed --command sh --args -c --args 'sketchybar --trigger rift_windows_changed'",
@@ -85,11 +89,6 @@ window_insertion_point = "next_to_selection"
 [settings.drag_drop]
 modifier = "alt"
 drop_action = "stack"
-
-# Sway-style node normalization on insert (replaces Aerospace
-# enable-normalization-flatten-containers, so no flatten keybind is needed).
-[settings.layout.traditional]
-equalize_nodes = true
 
 [settings.layout.scrolling]
 # Each column is half the tiling area, so two windows sit side by side.
@@ -156,6 +155,8 @@ default_workspace_count = 1
 auto_assign_windows = true
 preserve_focus_per_workspace = true
 workspace_auto_back_and_forth = false
+# Return to the previous non-empty workspace after closing the last window.
+switch_back_when_empty = true
 prevent_wrapping = false
 reapply_app_rules_on_title_change = false
 # No named workspaces: indexes are used as-is, created on demand (Alt + C).
@@ -218,6 +219,13 @@ position = { x = 0.5, y = 0.5 }
 app_id = "net.whatsapp.WhatsApp"
 title_substring = "call"
 floating = true
+
+# Float small transient popups (e.g. Electron/auth/call windows that do not
+# advertise AXDialog) based on their initial size.
+[[virtual_workspaces.app_rules]]
+size = { w = "<500", h = "<400" }
+floating = true
+position = { x = 0.5, y = 0.5 }
 
 [modifier_combinations]
 comb1 = "Alt + Shift"
@@ -293,10 +301,14 @@ comb1 = "Alt + Shift"
 # Move a single window to another display, focus follows (was Aerospace
 # move-node-to-monitor --focus-follows-window).
 "Alt + Cmd + H" = { move_window_to_display = { selector = "left" } }
+"Alt + Cmd + J" = { move_window_to_display = { selector = "down" } }
+"Alt + Cmd + K" = { move_window_to_display = { selector = "up" } }
 "Alt + Cmd + L" = { move_window_to_display = { selector = "right" } }
 
 # Move the entire active workspace to another display (was move_to_monitor script).
 "Ctrl + Alt + Cmd + H" = { move_workspace_to_display = { selector = "left", wrap_around = true } }
+"Ctrl + Alt + Cmd + J" = { move_workspace_to_display = { selector = "down", wrap_around = true } }
+"Ctrl + Alt + Cmd + K" = { move_workspace_to_display = { selector = "up", wrap_around = true } }
 "Ctrl + Alt + Cmd + L" = { move_workspace_to_display = { selector = "right", wrap_around = true } }
 
 # Toggle Sketchybar visibility (was service-mode `b`).
