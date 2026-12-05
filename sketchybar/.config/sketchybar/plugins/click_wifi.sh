@@ -34,17 +34,14 @@ touch_flag() {
 
 stop_loops() {
     local pid
-    for f in "$LOOP_PID_FILE" "$SCAN_PID_FILE"; do
-        if [ -f "$f" ]; then
-            pid=$(cat "$f" 2>/dev/null || true)
-            if [ -n "$pid" ]; then
-                pkill -P "$pid" 2>/dev/null || true
-                kill "$pid" 2>/dev/null || true
-            fi
-            rm -f "$f"
+    if [ -f "$LOOP_PID_FILE" ]; then
+        pid=$(cat "$LOOP_PID_FILE" 2>/dev/null || true)
+        if [ -n "$pid" ]; then
+            pkill -P "$pid" 2>/dev/null || true
+            kill "$pid" 2>/dev/null || true
         fi
-    done
-    pkill -f "swift .*wifi_scanner\.swift" 2>/dev/null || true
+        rm -f "$LOOP_PID_FILE"
+    fi
 }
 
 hide_popup() {
@@ -374,7 +371,7 @@ if [ "$PREVIOUS_OPEN" = "$PARENT" ]; then
 fi
 
 echo 0 > "$OFFSET_FILE"
-rm -f "$RENDER_SIG" "$RENDER_LOCK"
+rm -f "$RENDER_SIG"
 
 # Close any other open popup (bluetooth or rift workspace popup) and open ours IMMEDIATELY
 if [ -n "$PREVIOUS_OPEN" ] && [ "$PREVIOUS_OPEN" != "$PARENT" ] && [ "$PREVIOUS_OPEN" != "bluetooth" ]; then
@@ -391,12 +388,14 @@ if [ "$PREVIOUS_OPEN" = "bluetooth" ]; then
 fi
 
 # Populate networks and start background CoreWLAN scan loop asynchronously.
-(
-    sh -c 'echo $PPID' > "$SCAN_PID_FILE"
-    render_networks
-    SCRIPT_PATH="$0" swift "$PLUGIN_DIR/wifi_scanner.swift" 2>/dev/null
-    rm -f "$SCAN_PID_FILE"
-) >/dev/null 2>&1 &
+render_networks >/dev/null 2>&1 &
+if ! { [ -f "$SCAN_PID_FILE" ] && kill -0 "$(cat "$SCAN_PID_FILE" 2>/dev/null)" 2>/dev/null; }; then
+    (
+        trap 'rm -f "$SCAN_PID_FILE"' EXIT
+        sh -c 'echo $PPID' > "$SCAN_PID_FILE"
+        SCRIPT_PATH="$0" swift "$PLUGIN_DIR/wifi_scanner.swift" 2>/dev/null
+    ) >/dev/null 2>&1 &
+fi
 
 # Auto-update loop while popup stays open
 (

@@ -338,7 +338,7 @@ if [ "$PREVIOUS_OPEN" = "$PARENT" ]; then
 fi
 
 echo 0 > "$OFFSET_FILE"
-rm -f "$RENDER_SIG" "$RENDER_LOCK"
+rm -f "$RENDER_SIG"
 
 # Close any other open popup (wifi or rift workspace popup) and open ours IMMEDIATELY
 if [ -n "$PREVIOUS_OPEN" ] && [ "$PREVIOUS_OPEN" != "$PARENT" ] && [ "$PREVIOUS_OPEN" != "wifi" ]; then

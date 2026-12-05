@@ -244,5 +244,14 @@ rm -rf /tmp/sketchybar_bt_render.lock /tmp/sketchybar_wifi_render.lock
 # Optional untracked local overrides (e.g., personal items/images)
 [ -f "$HOME/.config/sketchybar.local.sh" ] && source "$HOME/.config/sketchybar.local.sh"
 
+# Warm Wi-Fi scan cache in background so first hover shows nearby networks immediately
+if [ ! -s /tmp/sketchybar_wifi_scan.tsv ]; then
+  (
+    trap 'rm -f /tmp/sketchybar_wifi_scan.pid' EXIT
+    sh -c 'echo $PPID' > /tmp/sketchybar_wifi_scan.pid
+    SCRIPT_PATH="$PLUGIN_DIR/click_wifi.sh" swift "$PLUGIN_DIR/wifi_scanner.swift" --once
+  ) >/dev/null 2>&1 &
+fi
+
 ##### Force all scripts to run the first time (never do this in a script) #####
 sketchybar --update

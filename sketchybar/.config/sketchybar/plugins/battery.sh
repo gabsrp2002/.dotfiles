@@ -30,7 +30,7 @@ case "${PERCENTAGE}" in
   *) ICON_COLOR=$RED
 esac
 
-if [[ "$CHARGING" != "" ]]; then
+if [ -n "$CHARGING" ]; then
   ICON=""
   ICON_COLOR=$YELLOW
 fi

@@ -15,14 +15,20 @@ case "$SENDER" in
         ;;
 esac
 
+# Fast VPN check and WiFi summary extraction
+IS_VPN=$(scutil --nc list 2>/dev/null | grep -q Connected && echo 1 || echo 0)
+SSID=$(ipconfig getsummary en0 2>/dev/null | awk -F': ' '/  SSID : / {print $2; exit}')
+
+STATE_FILE="/tmp/sketchybar_wifi_bar_state"
+STATE="${IS_VPN}|${SSID}"
+if [ "$SENDER" = "routine" ] && [ "$(cat "$STATE_FILE" 2>/dev/null)" = "$STATE" ]; then
+    exit 0
+fi
+printf '%s' "$STATE" > "$STATE_FILE"
+
 source "$CONFIG_DIR/colors.sh"
 
 MAX_CHARS=20
-
-# Fast VPN check and WiFi summary extraction
-IS_VPN=$(scutil --nc list 2>/dev/null | grep -q Connected && echo 1 || echo 0)
-CURRENT_WIFI="$(ipconfig getsummary en0 2>/dev/null)"
-SSID=$(echo "$CURRENT_WIFI" | awk -F': ' '/  SSID : / {print $2; exit}')
 
 LABEL="$SSID"
 

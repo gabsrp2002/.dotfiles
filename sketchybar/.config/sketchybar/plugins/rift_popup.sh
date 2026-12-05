@@ -19,21 +19,16 @@ PARENT="$NAME"
 # stays in sketchybar.
 OPEN_TRACKER="/tmp/sketchybar_rift_popup_open"
 
-DRAWING=$(sketchybar --query "$PARENT" 2>/dev/null | jq -r '.popup.drawing // "off"')
-ESCAPED_PARENT=$(printf '%s' "$PARENT" | sed 's/\./\\./g')
+PARENT_JSON=$(sketchybar --query "$PARENT" 2>/dev/null)
+DRAWING=$(echo "$PARENT_JSON" | jq -r '.popup.drawing // "off"')
+EXISTING_CHILDREN=" $(echo "$PARENT_JSON" | jq -r '.popup.items[]? // empty' | tr '\n' ' ')"
 if [ "$ACTION" = "hide" ] || { [ "$ACTION" = "toggle" ] && [ "$DRAWING" = "on" ]; }; then
-    sketchybar --set "$PARENT" popup.drawing=off
-    for pool_i in 0 1 2 3 4 5 6 7 8 9; do
-        sketchybar --set "${PARENT}.winpool.${pool_i}" drawing=off 2>/dev/null
-    done
-    sketchybar --remove "/${ESCAPED_PARENT}\.win\..*/" >/dev/null 2>&1
+    [ "$DRAWING" = "on" ] && sketchybar --set "$PARENT" popup.drawing=off
     if [ "$(cat "$OPEN_TRACKER" 2>/dev/null || true)" = "$PARENT" ]; then
         rm -f "$OPEN_TRACKER"
     fi
     exit 0
 fi
-# Show path continues below: drop stale children, then rebuild fresh.
-sketchybar --remove "/${ESCAPED_PARENT}\.win\..*/" >/dev/null 2>&1
 
 WORKSPACES_JSON=$(rift-cli query workspaces --display "$DISPLAY_UUID" 2>/dev/null)
 if [ -z "$WORKSPACES_JSON" ] || echo "$WORKSPACES_JSON" | jq -e 'type == "object"' >/dev/null 2>&1; then
@@ -113,6 +108,7 @@ WINDOWS_TSV=$(echo "$WORKSPACES_JSON" | jq -r --argjson idx "$WORKSPACE_INDEX" -
 # are updated in place and only hidden, never destroyed, outside rebuilds.
 POOL_SIZE=10
 pool_i=0
+args=()
 while IFS=$'\x1f' read -r idx pid app title vis; do
     [ -n "$idx" ] || continue
     [ "$pool_i" -lt "$POOL_SIZE" ] || break
@@ -133,18 +129,27 @@ while IFS=$'\x1f' read -r idx pid app title vis; do
         label="${label:0:45}…"
     fi
     focus_script="rift-cli execute workspace switch $WORKSPACE_INDEX && rift-cli execute window focus --window-id '{\"idx\":$idx,\"pid\":$pid}' && sketchybar --set $PARENT popup.drawing=off"
-    sketchybar --query "$child" >/dev/null 2>&1 || sketchybar --add item "$child" "popup.${PARENT}" \
-        --subscribe "$child" mouse.entered mouse.exited \
-        --set "$child" \
-        icon.font="sketchybar-app-font:Regular:15.0" \
-        background.color="$TRANSPARENT" \
-        script="$CONFIG_DIR/plugins/rift_hover.sh $WORKSPACE_INDEX $DISPLAY_UUID"
-    sketchybar --set "$child" drawing=on icon="$icon" icon.color="$color" label="$label" label.color="$TEXT_COLOR" click_script="$focus_script"
+    case "$EXISTING_CHILDREN" in
+        *" $child "*) ;;
+        *)
+            args+=(--add item "$child" "popup.${PARENT}"
+                --subscribe "$child" mouse.entered mouse.exited
+                --set "$child"
+                icon.font="sketchybar-app-font:Regular:15.0"
+                background.color="$TRANSPARENT"
+                script="$CONFIG_DIR/plugins/rift_hover.sh $WORKSPACE_INDEX $DISPLAY_UUID")
+            ;;
+    esac
+    args+=(--set "$child" drawing=on icon="$icon" icon.color="$color" label="$label" label.color="$TEXT_COLOR" click_script="$focus_script")
     pool_i=$((pool_i + 1))
 done <<< "$WINDOWS_TSV"
 while [ "$pool_i" -lt "$POOL_SIZE" ]; do
-    sketchybar --set "${PARENT}.winpool.${pool_i}" drawing=off 2>/dev/null
+    child="${PARENT}.winpool.${pool_i}"
+    case "$EXISTING_CHILDREN" in
+        *" $child "*) args+=(--set "$child" drawing=off) ;;
+    esac
     pool_i=$((pool_i + 1))
 done
 
-sketchybar --set "$PARENT" popup.drawing=on
+args+=(--set "$PARENT" popup.drawing=on)
+sketchybar "${args[@]}"
