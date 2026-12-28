@@ -58,22 +58,7 @@ sketchybar --add item apple.logo left                                           
                                popup.background.border_color=$BORDER_COLOR \
                                popup.background.color=$BASE_COLOR \
                                popup.blur_radius=20 \
-                               popup.y_offset=5 \
-                                                                                              \
-              --add item apple.preferences popup.apple.logo                                   \
-              --set apple.preferences icon=                                                  \
-                               icon.color=$LAVENDER \
-                               label="Preferences"                                            \
-                               background.color=$TRANSPARENT \
-                               label.color=$SUBTEXT_COLOR \
-                               click_script="open -a 'System Preferences';sketchybar -m --set apple.logo popup.drawing=off"\
-              --add item apple.activity popup.apple.logo                                      \
-              --set apple.activity icon=󱎴                                                     \
-                               icon.color=$YELLOW \
-                               label="Activity"                                               \
-                               background.color=$TRANSPARENT \
-                               label.color=$SUBTEXT_COLOR \
-                               click_script="kitty -e btop & sketchybar -m --set apple.logo popup.drawing=off"
+                               popup.y_offset=5
 
 PALETTE_DIR="$HOME/.local/share/themes/palettes"
 if [ -d "$PALETTE_DIR" ]; then
@@ -101,14 +86,6 @@ if [ -d "$PALETTE_DIR" ]; then
                                              click_script="$HOME/scripts/switch_theme ${p_name}; sketchybar -m --set apple.logo popup.drawing=off"
   done
 fi
-
-sketchybar --add item apple.lock popup.apple.logo                                          \
-              --set apple.lock icon=                                                         \
-                               icon.color=$RED \
-                               label="Lock Screen"                                            \
-                               background.color=$TRANSPARENT \
-                               label.color=$SUBTEXT_COLOR \
-                               click_script="pmset displaysleepnow;sketchybar -m --set apple.logo popup.drawing=off"
 
 sketchybar --add item disk left \
            --set disk script="$PLUGIN_DIR/disk.sh" \
