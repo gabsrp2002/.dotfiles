@@ -1,0 +1,256 @@
+#!/bin/bash
+
+set -euo pipefail
+
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+
+THEME="${1:-}"
+GENERATE_ONLY=false
+if [ "${2:-}" = "--generate-only" ]; then
+  GENERATE_ONLY=true
+fi
+
+PALETTE_DIR="$HOME/.local/share/themes/palettes"
+PALETTE_FILE="$PALETTE_DIR/${THEME}.json"
+
+if [ -z "$THEME" ] || [ ! -f "$PALETTE_FILE" ]; then
+  echo "Usage: switch_theme <theme> [--generate-only]" >&2
+  if [ -d "$PALETTE_DIR" ]; then
+    echo "Available themes:" >&2
+    for f in "$PALETTE_DIR"/*.json; do
+      [ -f "$f" ] && echo "  - $(basename "$f" .json)" >&2
+    done
+  fi
+  exit 1
+fi
+
+THEME_STATE_DIR="$HOME/.config/theme"
+mkdir -p "$THEME_STATE_DIR"
+printf '%s\n' "$THEME" > "$THEME_STATE_DIR/current"
+
+# Generate all app theme files from the single canonical palette JSON
+python3 - "$PALETTE_FILE" "$THEME_STATE_DIR" <<'PY'
+import json
+import os
+import sys
+
+palette_path = sys.argv[1]
+state_dir = sys.argv[2]
+home = os.path.expanduser("~")
+
+with open(palette_path, "r", encoding="utf-8") as f:
+    palette = json.load(f)
+
+c = palette["colors"]
+mode = palette.get("mode", "dark")
+label = palette.get("label", palette.get("name", "Theme"))
+
+def argb(hex_color, alpha="ff"):
+    return f"0x{alpha}{hex_color.lstrip('#')}"
+
+# 1. Sketchybar
+sketchybar_path = os.path.join(state_dir, "sketchybar.sh")
+sketchybar_content = f"""#!/bin/bash
+# Generated from {palette_path} by switch_theme — do not edit directly.
+BAR_COLOR={argb(c['base'], c['bar_alpha'])}
+BASE_COLOR={argb(c['base'])}
+SURFACE_COLOR={argb(c['surface0'])}
+OVERLAY_COLOR={argb(c['bar_overlay'])}
+TEXT_COLOR={argb(c['text'])}
+SUBTEXT_COLOR={argb(c['subtext0'])}
+ROSEWATER={argb(c['rosewater'])}
+LAVENDER={argb(c['lavender'])}
+RED={argb(c['red'])}
+YELLOW={argb(c['yellow'])}
+GREEN={argb(c['green'])}
+GREEN_DARK={argb(c['green_dark'])}
+BLUE={argb(c['blue'])}
+PINK={argb(c['pink'])}
+MAUVE={argb(c['mauve'])}
+SAPPHIRE={argb(c['sapphire'])}
+SKY={argb(c['sky'])}
+PEACH={argb(c['peach'])}
+MAROON={argb(c['maroon'])}
+TEAL={argb(c['teal'])}
+BORDER_COLOR={argb(c['border'])}
+TRANSPARENT=0x00000000
+TRANSPARENT_DARK=0x40000000
+WHITE=0xffffffff
+"""
+with open(sketchybar_path, "w", encoding="utf-8") as f:
+    f.write(sketchybar_content)
+
+# 2. Kitty
+kitty_dir = os.path.join(home, ".config", "kitty")
+if os.path.isdir(kitty_dir):
+    kitty_content = f"""# vim:ft=kitty
+# Generated from {palette_path} by switch_theme — do not edit directly.
+
+## name:     {label}
+foreground              {c['text']}
+background              {c['base']}
+selection_foreground    {c['base']}
+selection_background    {c['selection_bg']}
+
+cursor                  {c['cursor']}
+cursor_text_color       {c['base']}
+
+url_color               {c['url']}
+
+active_border_color     {c['border']}
+inactive_border_color   {c['overlay0']}
+bell_border_color       {c['yellow']}
+
+wayland_titlebar_color system
+macos_titlebar_color system
+
+active_tab_foreground   {c['crust']}
+active_tab_background   {c['active_tab_bg']}
+inactive_tab_foreground {c['inactive_tab_fg']}
+inactive_tab_background {c['mantle']}
+tab_bar_background      {c['crust']}
+
+mark1_foreground {c['base']}
+mark1_background {c['lavender']}
+mark2_foreground {c['base']}
+mark2_background {c['mauve']}
+mark3_foreground {c['base']}
+mark3_background {c['sapphire']}
+
+color0  {c['ansi_black']}
+color8  {c['ansi_bright_black']}
+color1  {c['red']}
+color9  {c['red']}
+color2  {c['green']}
+color10 {c['green']}
+color3  {c['yellow']}
+color11 {c['yellow']}
+color4  {c['blue']}
+color12 {c['blue']}
+color5  {c['pink']}
+color13 {c['pink']}
+color6  {c['teal']}
+color14 {c['teal']}
+color7  {c['ansi_white']}
+color15 {c['ansi_bright_white']}
+"""
+    with open(os.path.join(kitty_dir, "current-theme.conf"), "w", encoding="utf-8") as f:
+        f.write(kitty_content)
+
+# 3. Tmux
+tmux_content = f"""# Generated from {palette_path} by switch_theme — do not edit directly.
+set -g @catppuccin_flavor 'mocha'
+
+set -g @thm_bg "{c['base']}"
+set -g @thm_fg "{c['text']}"
+set -g @thm_mantle "{c['mantle']}"
+set -g @thm_crust "{c['crust']}"
+set -g @thm_surface_0 "{c['surface0']}"
+set -g @thm_surface_1 "{c['surface1']}"
+set -g @thm_overlay_0 "{c['overlay0']}"
+set -g @thm_blue "{c['blue']}"
+set -g @thm_sapphire "{c['sapphire']}"
+set -g @thm_sky "{c['sky']}"
+set -g @thm_teal "{c['teal']}"
+set -g @thm_green "{c['green']}"
+set -g @thm_yellow "{c['yellow']}"
+set -g @thm_peach "{c['peach']}"
+set -g @thm_red "{c['red']}"
+set -g @thm_maroon "{c['maroon']}"
+set -g @thm_mauve "{c['mauve']}"
+set -g @thm_lavender "{c['lavender']}"
+set -g @thm_pink "{c['pink']}"
+set -g @thm_rosewater "{c['rosewater']}"
+"""
+with open(os.path.join(state_dir, "tmux.conf"), "w", encoding="utf-8") as f:
+    f.write(tmux_content)
+
+# 4. Antigravity (auto-syncing global theme plugin)
+ag_plugins_root = os.path.join(home, ".gemini", "config", "plugins")
+if os.path.isdir(ag_plugins_root):
+    ag_plugin_dir = os.path.join(ag_plugins_root, "dotfiles-theme")
+    ag_dir = os.path.join(ag_plugin_dir, "themes")
+    os.makedirs(ag_dir, exist_ok=True)
+    ag_manifest = os.path.join(ag_plugin_dir, "plugin.json")
+    if not os.path.exists(ag_manifest):
+        with open(ag_manifest, "w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "name": "dotfiles-theme",
+                    "description": "Auto-syncing dark theme controlled by Sketchybar and dotfiles switch_theme.",
+                },
+                f,
+                indent=2,
+            )
+            f.write("\n")
+    ag_theme = {
+        "id": "dotfiles-sync",
+        "label": "Dotfiles Sync",
+        "mode": mode,
+        "seeds": {
+            "background": c["base"].lower(),
+            "foreground": c["text"].lower(),
+            "primary": c["blue"].lower(),
+            "primaryForeground": c["crust"].lower(),
+            "codeForeground": c["code_fg"].lower(),
+            "sidebar": c["mantle"].lower(),
+            "card": c["card"].lower(),
+            "homeGlow": c["blue"].lower() + "26",
+            "border": c["border"].lower() + "24",
+            "cardBorder": c["border"].lower() + "30",
+            "link": c["sapphire"].lower(),
+            "success": c["green"].lower(),
+            "warning": c["yellow"].lower(),
+            "error": c["red"].lower(),
+        },
+        "syntax": {
+            "comment": c["comment"].lower(),
+            "punctuation": c["subtext1"].lower(),
+            "property": c["sky"].lower(),
+            "deleted": c["red"].lower(),
+            "inserted": c["green"].lower(),
+            "tag": c["blue"].lower(),
+            "constant": c["peach"].lower(),
+            "number": c["peach"].lower(),
+            "string": c["green"].lower(),
+            "attrName": c["yellow"].lower(),
+            "builtin": c["teal"].lower(),
+            "operator": c["sky"].lower(),
+            "variable": c["text"].lower(),
+            "attrValue": c["green"].lower(),
+            "keyword": c["mauve"].lower(),
+            "function": c["blue"].lower(),
+            "className": c["yellow"].lower(),
+            "regex": c["pink"].lower(),
+        },
+    }
+    with open(os.path.join(ag_dir, "dotfiles-sync.json"), "w", encoding="utf-8") as f:
+        json.dump(ag_theme, f, indent=2)
+        f.write("\n")
+PY
+
+if [ "$GENERATE_ONLY" = true ]; then
+  exit 0
+fi
+
+# Keep macOS in Dark Mode for both themes
+osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true' >/dev/null 2>&1 || true
+
+# Set desktop wallpaper only if a matching file exists (gracefully keep current wallpaper otherwise)
+WALLPAPER_PATH=""
+for ext in jpg jpeg heic png; do
+  candidate="$HOME/Pictures/Wallpapers/${THEME}.${ext}"
+  if [ -f "$candidate" ]; then
+    WALLPAPER_PATH="$candidate"
+    break
+  fi
+done
+
+if [ -n "$WALLPAPER_PATH" ]; then
+  osascript -e "tell application \"System Events\" to tell every desktop to set picture to \"${WALLPAPER_PATH}\"" >/dev/null 2>&1 || true
+fi
+
+# Reload running apps
+killall -USR1 kitty >/dev/null 2>&1 || true
+tmux source-file "$HOME/.config/tmux/tmux.conf" >/dev/null 2>&1 || true
+sketchybar --reload >/dev/null 2>&1 || true

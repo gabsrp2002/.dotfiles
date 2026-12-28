@@ -4,6 +4,72 @@ return {
     name = "catppuccin",
     priority = 1000,
     config = function()
+      local function get_active_theme()
+        local f = io.open(vim.fn.expand("~/.config/theme/current"), "r")
+        if not f then
+          return "catppuccin"
+        end
+        local name = f:read("*l") or "catppuccin"
+        f:close()
+        return name:gsub("%s+", "")
+      end
+
+      local function load_palette(name)
+        local path = vim.fn.expand("~/.local/share/themes/palettes/" .. name .. ".json")
+        local f = io.open(path, "r")
+        if not f then
+          return nil
+        end
+        local raw = f:read("*a")
+        f:close()
+        local ok, data = pcall(vim.json.decode, raw)
+        if not ok or not data or not data.colors then
+          return nil
+        end
+        return data.colors
+      end
+
+      local color_overrides = {}
+      local active = get_active_theme()
+      local p = load_palette(active)
+      if p then
+        local keys = {
+          "base",
+          "mantle",
+          "crust",
+          "surface0",
+          "surface1",
+          "surface2",
+          "overlay0",
+          "overlay1",
+          "overlay2",
+          "subtext0",
+          "subtext1",
+          "text",
+          "rosewater",
+          "flamingo",
+          "pink",
+          "mauve",
+          "red",
+          "maroon",
+          "peach",
+          "yellow",
+          "green",
+          "teal",
+          "sky",
+          "sapphire",
+          "blue",
+          "lavender",
+        }
+        local mocha = {}
+        for _, key in ipairs(keys) do
+          if p[key] then
+            mocha[key] = p[key]
+          end
+        end
+        color_overrides = { mocha = mocha }
+      end
+
       require("catppuccin").setup({
         flavour = "mocha",
         float = {
@@ -35,7 +101,7 @@ return {
           types = {},
           operators = {},
         },
-        color_overrides = {},
+        color_overrides = color_overrides,
         custom_highlights = {},
         integrations = {
           cmp = true,

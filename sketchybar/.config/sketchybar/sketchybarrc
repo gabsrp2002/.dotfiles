@@ -1,10 +1,17 @@
 #!/bin/bash
 
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+
 PLUGIN_DIR="$CONFIG_DIR/plugins"
 source "$CONFIG_DIR/colors.sh"
 
+ACTIVE_THEME="catppuccin"
+if [ -f "$HOME/.config/theme/current" ]; then
+  ACTIVE_THEME="$(tr -d '[:space:]' < "$HOME/.config/theme/current")"
+fi
+
 ##### Bar Appearance #####
-# Catppuccin Mocha Base, consistent styling
+# Active theme base, consistent styling
 sketchybar --bar position=top \
                  height=32 \
                  blur_radius=20 \
@@ -66,8 +73,36 @@ sketchybar --add item apple.logo left                                           
                                label="Activity"                                               \
                                background.color=$TRANSPARENT \
                                label.color=$SUBTEXT_COLOR \
-                               click_script="kitty -e btop & sketchybar -m --set apple.logo popup.drawing=off"\
-              --add item apple.lock popup.apple.logo                                          \
+                               click_script="kitty -e btop & sketchybar -m --set apple.logo popup.drawing=off"
+
+PALETTE_DIR="$HOME/.local/share/themes/palettes"
+if [ -d "$PALETTE_DIR" ]; then
+  for palette_file in "$PALETTE_DIR"/*.json; do
+    [ -f "$palette_file" ] || continue
+    p_name="$(basename "$palette_file" .json)"
+    p_label="$(jq -r '.label // .name' "$palette_file")"
+    p_icon="$(jq -r '.icon // ""' "$palette_file")"
+    p_icon_color_key="$(jq -r '.icon_color // "blue"' "$palette_file")"
+    p_icon_var="$(echo "$p_icon_color_key" | tr '[:lower:]' '[:upper:]')"
+    p_icon_color="${!p_icon_var:-$BLUE}"
+    if [ "$ACTIVE_THEME" = "$p_name" ]; then
+      p_display="✓ ${p_label}"
+      p_label_color="$TEXT_COLOR"
+    else
+      p_display="${p_label}"
+      p_label_color="$SUBTEXT_COLOR"
+    fi
+    sketchybar --add item "apple.theme.${p_name}" popup.apple.logo \
+               --set "apple.theme.${p_name}" icon="$p_icon" \
+                                             icon.color="$p_icon_color" \
+                                             label="$p_display" \
+                                             background.color="$TRANSPARENT" \
+                                             label.color="$p_label_color" \
+                                             click_script="$HOME/scripts/switch_theme ${p_name}; sketchybar -m --set apple.logo popup.drawing=off"
+  done
+fi
+
+sketchybar --add item apple.lock popup.apple.logo                                          \
               --set apple.lock icon=                                                         \
                                icon.color=$RED \
                                label="Lock Screen"                                            \
