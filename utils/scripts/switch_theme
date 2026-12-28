@@ -164,69 +164,6 @@ set -g @thm_rosewater "{c['rosewater']}"
 """
 with open(os.path.join(state_dir, "tmux.conf"), "w", encoding="utf-8") as f:
     f.write(tmux_content)
-
-# 4. Antigravity (auto-syncing global theme plugin)
-ag_plugins_root = os.path.join(home, ".gemini", "config", "plugins")
-if os.path.isdir(ag_plugins_root):
-    ag_plugin_dir = os.path.join(ag_plugins_root, "dotfiles-theme")
-    ag_dir = os.path.join(ag_plugin_dir, "themes")
-    os.makedirs(ag_dir, exist_ok=True)
-    ag_manifest = os.path.join(ag_plugin_dir, "plugin.json")
-    if not os.path.exists(ag_manifest):
-        with open(ag_manifest, "w", encoding="utf-8") as f:
-            json.dump(
-                {
-                    "name": "dotfiles-theme",
-                    "description": "Auto-syncing dark theme controlled by Sketchybar and dotfiles switch_theme.",
-                },
-                f,
-                indent=2,
-            )
-            f.write("\n")
-    ag_theme = {
-        "id": "dotfiles-sync",
-        "label": "Dotfiles Sync",
-        "mode": mode,
-        "seeds": {
-            "background": c["base"].lower(),
-            "foreground": c["text"].lower(),
-            "primary": c["blue"].lower(),
-            "primaryForeground": c["crust"].lower(),
-            "codeForeground": c["code_fg"].lower(),
-            "sidebar": c["mantle"].lower(),
-            "card": c["card"].lower(),
-            "homeGlow": c["blue"].lower() + "26",
-            "border": c["border"].lower() + "24",
-            "cardBorder": c["border"].lower() + "30",
-            "link": c["sapphire"].lower(),
-            "success": c["green"].lower(),
-            "warning": c["yellow"].lower(),
-            "error": c["red"].lower(),
-        },
-        "syntax": {
-            "comment": c["comment"].lower(),
-            "punctuation": c["subtext1"].lower(),
-            "property": c["sky"].lower(),
-            "deleted": c["red"].lower(),
-            "inserted": c["green"].lower(),
-            "tag": c["blue"].lower(),
-            "constant": c["peach"].lower(),
-            "number": c["peach"].lower(),
-            "string": c["green"].lower(),
-            "attrName": c["yellow"].lower(),
-            "builtin": c["teal"].lower(),
-            "operator": c["sky"].lower(),
-            "variable": c["text"].lower(),
-            "attrValue": c["green"].lower(),
-            "keyword": c["mauve"].lower(),
-            "function": c["blue"].lower(),
-            "className": c["yellow"].lower(),
-            "regex": c["pink"].lower(),
-        },
-    }
-    with open(os.path.join(ag_dir, "dotfiles-sync.json"), "w", encoding="utf-8") as f:
-        json.dump(ag_theme, f, indent=2)
-        f.write("\n")
 PY
 
 if [ "$GENERATE_ONLY" = true ]; then

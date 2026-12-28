@@ -112,9 +112,8 @@ switch_theme <name>
 - **Kitty**: Generates `~/.config/kitty/current-theme.conf` (gitignored) and live-reloads open windows via `SIGUSR1`.
 - **Tmux**: Generates `~/.config/theme/tmux.conf` and reloads `tmux.conf` if running.
 - **Neovim / Neovide**: Reads `~/.config/theme/current` and loads the matching palette JSON directly on startup.
-- **Antigravity**: Writes `~/.gemini/config/plugins/dotfiles-theme/themes/dotfiles-sync.json` so the **Dotfiles Sync** preset updates automatically.
 
-Google Chrome is intentionally left on system appearance (macOS Dark Mode).
+Google Chrome and Antigravity are intentionally left unmanaged.
 
 ### Optional wallpapers
 
@@ -132,7 +131,6 @@ You do not need to run `switch_theme` manually after stowing:
 
 - On first launch, Sketchybar automatically runs `switch_theme catppuccin --generate-only` if `~/.config/theme/sketchybar.sh` does not exist yet.
 - Kitty, Tmux, and Neovim fall back cleanly to Catppuccin Mocha defaults if no theme override has been generated yet.
-- When `~/.gemini/config/plugins` exists, `switch_theme` automatically creates `~/.gemini/config/plugins/dotfiles-theme/plugin.json` and `themes/dotfiles-sync.json`. Select **Dotfiles Sync** once in Antigravity under **Settings > Appearance > Preset**.
 
 ### Adding a new palette
 
