@@ -275,6 +275,7 @@ final class WifiDaemon: NSObject, CWEventDelegate {
     private var pendingScrollDelta = 0
     private var scrollWork: DispatchWorkItem?
     private var hoverGen: UInt64 = 0
+    private var hoveredItem: String?
     private var hideWork: DispatchWorkItem?
 
     private var lastBarSig = ""
@@ -837,7 +838,11 @@ final class WifiDaemon: NSObject, CWEventDelegate {
             hoverGen &+= 1
             hideWork?.cancel()
             hideWork = nil
+            let item = parts.count > 1 ? parts[1] : ""
+            handleRowHoverEnter(item)
         case "hover_exit":
+            let item = parts.count > 1 ? parts[1] : ""
+            handleRowHoverExit(item)
             scheduleHide()
         case "scroll":
             let delta = parts.count > 1 ? (Int(parts[1]) ?? 0) : 0
@@ -888,7 +893,9 @@ final class WifiDaemon: NSObject, CWEventDelegate {
         }
         openArgs.append(contentsOf: [
             "--set", "bluetooth", "popup.drawing=off",
-            "--set", parentItem, "popup.drawing=on"
+            "--set", parentItem, "popup.y_offset=0", "popup.drawing=on",
+            "--animate", "tanh", "8",
+            "--set", parentItem, "popup.y_offset=5"
         ])
         runSketchybar(openArgs)
 
@@ -916,7 +923,38 @@ final class WifiDaemon: NSObject, CWEventDelegate {
         if readOpenTracker() == parentItem {
             unlink(openTrackerPath)
         }
-        runSketchybar(["--set", parentItem, "popup.drawing=off"])
+        var args = ["--set", parentItem, "popup.drawing=off"]
+        if let h = hoveredItem {
+            args.append(contentsOf: ["--set", h, "background.color=\(colors.transparent)"])
+            hoveredItem = nil
+        }
+        runSketchybar(args)
+    }
+
+    private func isHoverableRow(_ item: String) -> Bool {
+        return item == "\(parentItem).settings" || item.hasPrefix("\(parentItem).pool.")
+    }
+
+    private func handleRowHoverEnter(_ item: String) {
+        guard isHoverableRow(item) else { return }
+        if hoveredItem == item { return }
+        colors.reload()
+        var args: [String] = ["--animate", "tanh", "8"]
+        if let prev = hoveredItem, prev != item {
+            args.append(contentsOf: ["--set", prev, "background.color=\(colors.transparent)"])
+        }
+        args.append(contentsOf: ["--set", item, "background.color=\(colors.surface)"])
+        hoveredItem = item
+        runSketchybar(args)
+    }
+
+    private func handleRowHoverExit(_ item: String) {
+        guard isHoverableRow(item), hoveredItem == item else { return }
+        hoveredItem = nil
+        runSketchybar([
+            "--animate", "tanh", "8",
+            "--set", item, "background.color=\(colors.transparent)"
+        ])
     }
 
     private func scheduleHide() {

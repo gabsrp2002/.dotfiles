@@ -1,14 +1,15 @@
 #!/bin/bash
 
+PLUGIN_DIR="${CONFIG_DIR:-$HOME/.config/sketchybar}/plugins"
+
 case "$SENDER" in
   mouse.exited.global)
     sketchybar --set apple.logo popup.drawing=off
     ;;
   mouse.entered)
-    source "${CONFIG_DIR:-$HOME/.config/sketchybar}/colors.sh"
-    sketchybar --set "$NAME" background.color="$SURFACE_COLOR"
+    "$PLUGIN_DIR/hover_anim.sh" enter "$NAME"
     ;;
   mouse.exited)
-    sketchybar --set "$NAME" background.color=0x00000000
+    "$PLUGIN_DIR/hover_anim.sh" exit "$NAME"
     ;;
 esac

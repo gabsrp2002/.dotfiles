@@ -51,7 +51,12 @@ hide_popup() {
         rm -f "$OPEN_TRACKER"
     fi
     rm -f "$OFFSET_FILE" "$RENDER_SIG"
-    sketchybar --set "$PARENT" popup.drawing=off >/dev/null 2>&1
+    local -a reset_args=(--set "$PARENT" popup.drawing=off --set "${PARENT}.settings" background.color=0x00000000)
+    local i
+    for i in $(seq 0 $((POOL_SIZE - 1))); do
+        reset_args+=(--set "${PARENT}.pool.${i}" background.color=0x00000000)
+    done
+    sketchybar "${reset_args[@]}" >/dev/null 2>&1
     stop_loops
 }
 
@@ -80,9 +85,15 @@ fi
 case "$ACTION" in
     hover_enter)
         touch_flag
+        if [[ "${NAME:-}" == "${PARENT}.settings" || "${NAME:-}" == "${PARENT}.pool."* ]]; then
+            "$PLUGIN_DIR/hover_anim.sh" enter "$NAME"
+        fi
         exit 0
         ;;
     hover_exit)
+        if [[ "${NAME:-}" == "${PARENT}.settings" || "${NAME:-}" == "${PARENT}.pool."* ]]; then
+            "$PLUGIN_DIR/hover_anim.sh" exit "$NAME"
+        fi
         schedule_hide
         exit 0
         ;;
@@ -342,9 +353,9 @@ rm -f "$RENDER_SIG"
 
 # Close any other open popup (wifi or rift workspace popup) and open ours IMMEDIATELY
 if [ -n "$PREVIOUS_OPEN" ] && [ "$PREVIOUS_OPEN" != "$PARENT" ] && [ "$PREVIOUS_OPEN" != "wifi" ]; then
-    sketchybar --set "$PREVIOUS_OPEN" popup.drawing=off --set wifi popup.drawing=off --set "$PARENT" popup.drawing=on >/dev/null 2>&1
+    sketchybar --set "$PREVIOUS_OPEN" popup.drawing=off --set wifi popup.drawing=off --set "$PARENT" popup.y_offset=0 popup.drawing=on --animate tanh 8 --set "$PARENT" popup.y_offset=5 >/dev/null 2>&1
 else
-    sketchybar --set wifi popup.drawing=off --set "$PARENT" popup.drawing=on >/dev/null 2>&1
+    sketchybar --set wifi popup.drawing=off --set "$PARENT" popup.y_offset=0 popup.drawing=on --animate tanh 8 --set "$PARENT" popup.y_offset=5 >/dev/null 2>&1
 fi
 printf '%s' "$PARENT" > "$OPEN_TRACKER"
 

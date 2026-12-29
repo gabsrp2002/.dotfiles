@@ -23,7 +23,13 @@ PARENT_JSON=$(sketchybar --query "$PARENT" 2>/dev/null)
 DRAWING=$(echo "$PARENT_JSON" | jq -r '.popup.drawing // "off"')
 EXISTING_CHILDREN=" $(echo "$PARENT_JSON" | jq -r '.popup.items[]? // empty' | tr '\n' ' ')"
 if [ "$ACTION" = "hide" ] || { [ "$ACTION" = "toggle" ] && [ "$DRAWING" = "on" ]; }; then
-    [ "$DRAWING" = "on" ] && sketchybar --set "$PARENT" popup.drawing=off
+    if [ "$DRAWING" = "on" ]; then
+        hide_args=(--set "$PARENT" popup.drawing=off)
+        for child in $EXISTING_CHILDREN; do
+            [[ "$child" == *.winpool.* ]] && hide_args+=(--set "$child" background.color=0x00000000)
+        done
+        sketchybar "${hide_args[@]}"
+    fi
     if [ "$(cat "$OPEN_TRACKER" 2>/dev/null || true)" = "$PARENT" ]; then
         rm -f "$OPEN_TRACKER"
     fi
@@ -151,5 +157,5 @@ while [ "$pool_i" -lt "$POOL_SIZE" ]; do
     pool_i=$((pool_i + 1))
 done
 
-args+=(--set "$PARENT" popup.drawing=on)
+args+=(--set "$PARENT" popup.y_offset=0 popup.drawing=on --animate tanh 8 --set "$PARENT" popup.y_offset=5)
 sketchybar "${args[@]}"

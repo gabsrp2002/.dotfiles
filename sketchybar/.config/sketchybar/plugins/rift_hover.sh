@@ -43,11 +43,16 @@ schedule_hide() {
 case "$SENDER" in
     mouse.entered)
         touch_flag
-        if [[ "$NAME" != *.win* ]]; then
+        if [[ "$NAME" == *.win* ]]; then
+            "$CONFIG_DIR/plugins/hover_anim.sh" enter "$NAME"
+        else
             NAME="$PARENT" "$CONFIG_DIR/plugins/rift_popup.sh" "$1" "$2" show
         fi
         ;;
     mouse.exited)
+        if [[ "$NAME" == *.win* ]]; then
+            "$CONFIG_DIR/plugins/hover_anim.sh" exit "$NAME"
+        fi
         schedule_hide "$1" "$2"
         ;;
     *)
