@@ -276,6 +276,7 @@ final class WifiDaemon: NSObject, CWEventDelegate {
     private var scrollWork: DispatchWorkItem?
     private var hoverGen: UInt64 = 0
     private var hoveredItem: String?
+    private var hoveredItems: Set<String> = []
     private var hideWork: DispatchWorkItem?
 
     private var lastBarSig = ""
@@ -839,11 +840,22 @@ final class WifiDaemon: NSObject, CWEventDelegate {
             hideWork?.cancel()
             hideWork = nil
             let item = parts.count > 1 ? parts[1] : ""
+            if !item.isEmpty {
+                hoveredItems.insert(item)
+                if isHoverableRow(item) {
+                    hoveredItems.remove(parentItem)
+                }
+            }
             handleRowHoverEnter(item)
         case "hover_exit":
             let item = parts.count > 1 ? parts[1] : ""
+            if !item.isEmpty {
+                hoveredItems.remove(item)
+            }
             handleRowHoverExit(item)
-            scheduleHide()
+            if hoveredItems.isEmpty {
+                scheduleHide()
+            }
         case "scroll":
             let delta = parts.count > 1 ? (Int(parts[1]) ?? 0) : 0
             handleScroll(delta: delta)
@@ -881,6 +893,7 @@ final class WifiDaemon: NSObject, CWEventDelegate {
 
         popupOpen = true
         scrollOffset = 0
+        hoveredItems = [parentItem]
         try? parentItem.write(toFile: openTrackerPath, atomically: true, encoding: .utf8)
 
         // Ensure rows are up-to-date from fast in-process cache before showing
@@ -919,6 +932,7 @@ final class WifiDaemon: NSObject, CWEventDelegate {
         pendingScrollDelta = 0
         popupOpen = false
         scrollOffset = 0
+        hoveredItems.removeAll()
 
         if readOpenTracker() == parentItem {
             unlink(openTrackerPath)
@@ -962,7 +976,7 @@ final class WifiDaemon: NSObject, CWEventDelegate {
         hideWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
-            if self.hoverGen == seen {
+            if self.hoverGen == seen && self.hoveredItems.isEmpty {
                 self.handleHide()
             }
         }

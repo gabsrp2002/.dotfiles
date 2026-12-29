@@ -33,6 +33,7 @@ if [ "$ACTION" = "hide" ] || { [ "$ACTION" = "toggle" ] && [ "$DRAWING" = "on" ]
     if [ "$(cat "$OPEN_TRACKER" 2>/dev/null || true)" = "$PARENT" ]; then
         rm -f "$OPEN_TRACKER"
     fi
+    rm -rf "/tmp/sketchybar_rift_hovered_${PARENT}"
     exit 0
 fi
 

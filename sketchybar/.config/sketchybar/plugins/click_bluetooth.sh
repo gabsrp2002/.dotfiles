@@ -15,6 +15,7 @@ ROW_WIDTH=240
 
 FLAG="/tmp/sketchybar_bt_hover"
 COUNT_FILE="${FLAG}.count"
+HOVERED_DIR="/tmp/sketchybar_bt_hovered"
 OPEN_TRACKER="/tmp/sketchybar_rift_popup_open"
 LOOP_PID_FILE="/tmp/sketchybar_bt_loop.pid"
 INQUIRY_CACHE="/tmp/sketchybar_bt_inquiry.json"
@@ -51,6 +52,7 @@ hide_popup() {
         rm -f "$OPEN_TRACKER"
     fi
     rm -f "$OFFSET_FILE" "$RENDER_SIG"
+    rm -rf "$HOVERED_DIR"
     local -a reset_args=(--set "$PARENT" popup.drawing=off --set "${PARENT}.settings" background.color=0x00000000)
     local i
     for i in $(seq 0 $((POOL_SIZE - 1))); do
@@ -65,7 +67,7 @@ schedule_hide() {
     seen=$(cat "$COUNT_FILE" 2>/dev/null || echo 0)
     (
         sleep 0.35
-        if [ "$(cat "$COUNT_FILE" 2>/dev/null || echo 0)" = "$seen" ]; then
+        if [ "$(cat "$COUNT_FILE" 2>/dev/null || echo 0)" = "$seen" ] && [ -z "$(ls -A "$HOVERED_DIR" 2>/dev/null)" ]; then
             hide_popup
         fi
     ) >/dev/null 2>&1 &
@@ -84,17 +86,25 @@ fi
 # Fast-path hover keepalive and hide without sourcing colors.sh
 case "$ACTION" in
     hover_enter)
-        touch_flag
-        if [[ "${NAME:-}" == "${PARENT}.settings" || "${NAME:-}" == "${PARENT}.pool."* ]]; then
-            "$PLUGIN_DIR/hover_anim.sh" enter "$NAME"
+        mkdir -p "$HOVERED_DIR"
+        local_name="${NAME:-$PARENT}"
+        touch "$HOVERED_DIR/$local_name"
+        if [[ "$local_name" == "${PARENT}.settings" || "$local_name" == "${PARENT}.pool."* ]]; then
+            rm -f "$HOVERED_DIR/$PARENT"
+            "$PLUGIN_DIR/hover_anim.sh" enter "$local_name" >/dev/null 2>&1 &
         fi
+        touch_flag
         exit 0
         ;;
     hover_exit)
-        if [[ "${NAME:-}" == "${PARENT}.settings" || "${NAME:-}" == "${PARENT}.pool."* ]]; then
-            "$PLUGIN_DIR/hover_anim.sh" exit "$NAME"
+        local_name="${NAME:-$PARENT}"
+        rm -f "$HOVERED_DIR/$local_name"
+        if [[ "$local_name" == "${PARENT}.settings" || "$local_name" == "${PARENT}.pool."* ]]; then
+            "$PLUGIN_DIR/hover_anim.sh" exit "$local_name" >/dev/null 2>&1 &
         fi
-        schedule_hide
+        if [ -z "$(ls -A "$HOVERED_DIR" 2>/dev/null)" ]; then
+            schedule_hide
+        fi
         exit 0
         ;;
     hide)
@@ -342,6 +352,7 @@ if [ "$ACTION" = "render_once" ]; then
 fi
 
 # Hover on bar item (`show`): keep alive if already open, otherwise open popup
+mkdir -p "$HOVERED_DIR" && rm -f "$HOVERED_DIR"/* && touch "$HOVERED_DIR/$PARENT"
 touch_flag
 PREVIOUS_OPEN=$(cat "$OPEN_TRACKER" 2>/dev/null || true)
 if [ "$PREVIOUS_OPEN" = "$PARENT" ]; then

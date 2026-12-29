@@ -16,6 +16,7 @@ if [[ "$PARENT" == *.win* ]]; then
 fi
 FLAG="/tmp/sketchybar_rift_hover_${PARENT}"
 COUNT_FILE="${FLAG}.count"
+HOVERED_DIR="/tmp/sketchybar_rift_hovered_${PARENT}"
 
 touch_flag() {
     touch "$FLAG"
@@ -34,7 +35,7 @@ schedule_hide() {
     seen=$(cat "$COUNT_FILE" 2>/dev/null || echo 0)
     (
         sleep 0.35
-        if [ "$(cat "$COUNT_FILE" 2>/dev/null || echo 0)" = "$seen" ]; then
+        if [ "$(cat "$COUNT_FILE" 2>/dev/null || echo 0)" = "$seen" ] && [ -z "$(ls -A "$HOVERED_DIR" 2>/dev/null)" ]; then
             NAME="$PARENT" "$CONFIG_DIR/plugins/rift_popup.sh" "$1" "$2" hide
         fi
     ) >/dev/null 2>&1 &
@@ -42,18 +43,25 @@ schedule_hide() {
 
 case "$SENDER" in
     mouse.entered)
-        touch_flag
+        mkdir -p "$HOVERED_DIR"
+        touch "$HOVERED_DIR/$NAME"
         if [[ "$NAME" == *.win* ]]; then
-            "$CONFIG_DIR/plugins/hover_anim.sh" enter "$NAME"
-        else
+            rm -f "$HOVERED_DIR/$PARENT"
+            "$CONFIG_DIR/plugins/hover_anim.sh" enter "$NAME" >/dev/null 2>&1 &
+        fi
+        touch_flag
+        if [[ "$NAME" != *.win* ]]; then
             NAME="$PARENT" "$CONFIG_DIR/plugins/rift_popup.sh" "$1" "$2" show
         fi
         ;;
     mouse.exited)
+        rm -f "$HOVERED_DIR/$NAME"
         if [[ "$NAME" == *.win* ]]; then
-            "$CONFIG_DIR/plugins/hover_anim.sh" exit "$NAME"
+            "$CONFIG_DIR/plugins/hover_anim.sh" exit "$NAME" >/dev/null 2>&1 &
         fi
-        schedule_hide "$1" "$2"
+        if [ -z "$(ls -A "$HOVERED_DIR" 2>/dev/null)" ]; then
+            schedule_hide "$1" "$2"
+        fi
         ;;
     *)
         exec "$CONFIG_DIR/plugins/rift.sh" "$1" "$2"
