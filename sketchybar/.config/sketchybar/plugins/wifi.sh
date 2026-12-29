@@ -13,6 +13,9 @@ case "$SENDER" in
     mouse.scrolled)
         exec "$CONFIG_DIR/plugins/click_wifi.sh" scroll
         ;;
+    theme)
+        "$CONFIG_DIR/plugins/click_wifi.sh" theme >/dev/null 2>&1 &
+        ;;
 esac
 
 # Fast VPN check and WiFi summary extraction
