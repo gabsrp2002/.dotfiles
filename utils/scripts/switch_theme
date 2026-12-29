@@ -6,15 +6,19 @@ export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/us
 
 THEME="${1:-}"
 GENERATE_ONLY=false
-if [ "${2:-}" = "--generate-only" ]; then
-  GENERATE_ONLY=true
-fi
+FORCE=false
+for arg in "${@:2}"; do
+  case "$arg" in
+    --generate-only) GENERATE_ONLY=true ;;
+    --force) FORCE=true ;;
+  esac
+done
 
 PALETTE_DIR="$HOME/.local/share/themes/palettes"
 PALETTE_FILE="$PALETTE_DIR/${THEME}.json"
 
 if [ -z "$THEME" ] || [ ! -f "$PALETTE_FILE" ]; then
-  echo "Usage: switch_theme <theme> [--generate-only]" >&2
+  echo "Usage: switch_theme <theme> [--generate-only] [--force]" >&2
   if [ -d "$PALETTE_DIR" ]; then
     echo "Available themes:" >&2
     for f in "$PALETTE_DIR"/*.json; do
@@ -26,6 +30,30 @@ fi
 
 THEME_STATE_DIR="$HOME/.config/theme"
 mkdir -p "$THEME_STATE_DIR"
+
+# No-op guard: skip work if the selected theme is already active
+if [ "$GENERATE_ONLY" = false ] && [ "$FORCE" = false ]; then
+  if [ -f "$THEME_STATE_DIR/current" ] && [ -f "$THEME_STATE_DIR/sketchybar.sh" ]; then
+    CURRENT_THEME="$(tr -d '[:space:]' < "$THEME_STATE_DIR/current")"
+    if [ "$CURRENT_THEME" = "$THEME" ]; then
+      exit 0
+    fi
+  fi
+fi
+
+# Prevent overlapping rapid clicks
+LOCKDIR="/tmp/dotfiles_switch_theme.lock"
+if ! mkdir "$LOCKDIR" 2>/dev/null; then
+  # Clear stale lock older than 10s
+  if find "$LOCKDIR" -maxdepth 0 -mmin +0.17 >/dev/null 2>&1; then
+    rmdir "$LOCKDIR" 2>/dev/null || true
+    mkdir "$LOCKDIR" 2>/dev/null || exit 0
+  else
+    exit 0
+  fi
+fi
+trap 'rmdir "$LOCKDIR" 2>/dev/null || true' EXIT
+
 printf '%s\n' "$THEME" > "$THEME_STATE_DIR/current"
 
 # Generate all app theme files from the single canonical palette JSON
@@ -170,12 +198,25 @@ if [ "$GENERATE_ONLY" = true ]; then
   exit 0
 fi
 
-# Keep macOS in Dark Mode for both themes
-osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true' >/dev/null 2>&1 || true
+# Keep macOS in Dark Mode (fast defaults check avoids ~260ms osascript call when already dark)
+if [ "$(defaults read -g AppleInterfaceStyle 2>/dev/null || true)" != "Dark" ]; then
+  osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true' >/dev/null 2>&1 &
+fi
 
-# Set desktop wallpaper only if a matching file exists (gracefully keep current wallpaper otherwise)
+# Parallel fan-out for instant UI updates
+APPLY_THEME="$HOME/.config/sketchybar/plugins/apply_theme.sh"
+if [ -x "$APPLY_THEME" ]; then
+  CONFIG_DIR="$HOME/.config/sketchybar" "$APPLY_THEME" >/dev/null 2>&1 &
+else
+  sketchybar --reload >/dev/null 2>&1 &
+fi
+killall -USR1 kitty >/dev/null 2>&1 &
+tmux source-file "$HOME/.config/tmux/tmux.conf" >/dev/null 2>&1 &
+wait
+
+# Set desktop wallpaper asynchronously using the original untouched image
 WALLPAPER_PATH=""
-for ext in jpg jpeg heic png; do
+for ext in heic jpg jpeg png; do
   candidate="$HOME/Pictures/Wallpapers/${THEME}.${ext}"
   if [ -f "$candidate" ]; then
     WALLPAPER_PATH="$candidate"
@@ -184,10 +225,5 @@ for ext in jpg jpeg heic png; do
 done
 
 if [ -n "$WALLPAPER_PATH" ]; then
-  osascript -e "tell application \"System Events\" to tell every desktop to set picture to \"${WALLPAPER_PATH}\"" >/dev/null 2>&1 || true
+  osascript -e "tell application \"System Events\" to tell every desktop to set picture to \"${WALLPAPER_PATH}\"" >/dev/null 2>&1 &
 fi
-
-# Reload running apps
-killall -USR1 kitty >/dev/null 2>&1 || true
-tmux source-file "$HOME/.config/tmux/tmux.conf" >/dev/null 2>&1 || true
-sketchybar --reload >/dev/null 2>&1 || true

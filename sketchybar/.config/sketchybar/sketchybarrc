@@ -45,20 +45,22 @@ sketchybar --default "${default[@]}"
 sketchybar --add item apple.logo left                                                      \
               --set apple.logo icon=                                                         \
                                icon.color=$ROSEWATER \
-                               icon.padding_left=5 \
+                               icon.padding_left=7 \
                                icon.padding_right=6 \
-                               icon.y_offset=1 \
+                               icon.y_offset=0 \
                                label.drawing=off                                              \
                                background.color=$BASE_COLOR \
                                background.height=24 \
                                background.corner_radius=1000 \
+                               script="$PLUGIN_DIR/apple_menu.sh" \
                                click_script="sketchybar -m --set \$NAME popup.drawing=toggle" \
                                popup.background.border_width=2          \
                                popup.background.corner_radius=10         \
                                popup.background.border_color=$BORDER_COLOR \
                                popup.background.color=$BASE_COLOR \
                                popup.blur_radius=20 \
-                               popup.y_offset=5
+                               popup.y_offset=5 \
+              --subscribe apple.logo mouse.exited.global
 
 PALETTE_DIR="$HOME/.local/share/themes/palettes"
 if [ -d "$PALETTE_DIR" ]; then
@@ -78,12 +80,14 @@ if [ -d "$PALETTE_DIR" ]; then
       p_label_color="$SUBTEXT_COLOR"
     fi
     sketchybar --add item "apple.theme.${p_name}" popup.apple.logo \
+               --subscribe "apple.theme.${p_name}" mouse.entered mouse.exited \
                --set "apple.theme.${p_name}" icon="$p_icon" \
                                              icon.color="$p_icon_color" \
                                              label="$p_display" \
                                              background.color="$TRANSPARENT" \
                                              label.color="$p_label_color" \
-                                             click_script="$HOME/scripts/switch_theme ${p_name}; sketchybar -m --set apple.logo popup.drawing=off"
+                                             script="$PLUGIN_DIR/apple_menu.sh" \
+                                             click_script="sketchybar -m --set apple.logo popup.drawing=off; $HOME/scripts/switch_theme ${p_name} >/dev/null 2>&1 &"
   done
 fi
 
