@@ -265,6 +265,7 @@ final class WifiDaemon: NSObject, CWEventDelegate {
     private var preferredSSIDs: Set<String> = []
     private var cachedNetworks: [ScannedNetwork] = []
     private var activeScanNetworks: [ScannedNetwork] = []
+    private var cwNetworksBySSID: [String: CWNetwork] = [:]
     private var isScanning = false
     private var lastScanFinished: Date?
     private var scheduledScanWork: DispatchWorkItem?
@@ -469,6 +470,7 @@ final class WifiDaemon: NSObject, CWEventDelegate {
                 self.connectingSSID = nil
                 self.activeScanNetworks = []
                 self.cachedNetworks = []
+                self.cwNetworksBySSID.removeAll()
                 self.renderAll()
             } else {
                 self.refreshPreferredAndCache()
@@ -551,6 +553,11 @@ final class WifiDaemon: NSObject, CWEventDelegate {
         for n in nets {
             guard let s = n.ssid, !s.isEmpty else { continue }
             let r = n.rssiValue
+            if let existing = cwNetworksBySSID[s] {
+                if r > existing.rssiValue { cwNetworksBySSID[s] = n }
+            } else {
+                cwNetworksBySSID[s] = n
+            }
             guard r >= -86 && r < 0 else { continue }
             let o = n.supportsSecurity(.none)
             if best[s] == nil || r > best[s]!.0 {
@@ -1023,6 +1030,7 @@ final class WifiDaemon: NSObject, CWEventDelegate {
             connectingSSID = nil
             activeScanNetworks = []
             cachedNetworks = []
+            cwNetworksBySSID.removeAll()
         }
         renderAll()
 
@@ -1054,12 +1062,38 @@ final class WifiDaemon: NSObject, CWEventDelegate {
             runSketchybar(["--set", rowItem, "icon.color=\(colors.yellow)"])
         }
 
+        let cachedNet = cwNetworksBySSID[ssid]
+
         actionQueue.async { [weak self] in
+            let iface = CWWiFiClient.shared().interface(withName: wifiDev) ?? CWWiFiClient.shared().interface()
+            var targetNet: CWNetwork? = cachedNet
+
             if isSaved || isOpen {
-                let res = runCommand("/usr/sbin/networksetup", ["-setairportnetwork", wifiDev, ssid], capture: true)
-                let lower = res.output.lowercased()
-                let failed = lower.contains("failed to join") || lower.contains("could not find network") || lower.contains("error:")
-                if !failed {
+                if targetNet == nil {
+                    targetNet = (try? iface?.scanForNetworks(withName: ssid))?
+                        .max(by: { $0.rssiValue < $1.rssiValue })
+                }
+
+                var invalidPassword = false
+                if let net = targetNet, let iface = iface {
+                    do {
+                        try iface.associate(to: net, password: nil)
+                        DispatchQueue.main.async {
+                            self?.connectingSSID = nil
+                            self?.handleHide()
+                            self?.refreshDynamicState()
+                        }
+                        return
+                    } catch {
+                        let code = (error as NSError).code
+                        // kCWInvalidPasswordErr = -3906, kCWAuthenticationTimeoutErr = -3924
+                        if code == -3906 {
+                            invalidPassword = true
+                        }
+                    }
+                }
+
+                if queryCurrentSSID() == ssid {
                     DispatchQueue.main.async {
                         self?.connectingSSID = nil
                         self?.handleHide()
@@ -1067,7 +1101,22 @@ final class WifiDaemon: NSObject, CWEventDelegate {
                     }
                     return
                 }
-                if lower.contains("could not find network") {
+
+                let res = runCommand("/usr/sbin/networksetup", ["-setairportnetwork", wifiDev, ssid], capture: true)
+                let lower = res.output.lowercased()
+                let failed = lower.contains("failed to join") || lower.contains("could not find network") || lower.contains("error:")
+                if !failed || queryCurrentSSID() == ssid {
+                    DispatchQueue.main.async {
+                        self?.connectingSSID = nil
+                        self?.handleHide()
+                        self?.refreshDynamicState()
+                    }
+                    return
+                }
+
+                // Never falsely prompt for a password on saved networks unless CoreWLAN
+                // explicitly reported an invalid password (-3906).
+                if isSaved && !invalidPassword {
                     DispatchQueue.main.async {
                         self?.connectingSSID = nil
                         self?.handleHide()
@@ -1081,7 +1130,15 @@ final class WifiDaemon: NSObject, CWEventDelegate {
                 self?.handleHide()
             }
             if let pass = promptPasswordDialog(ssid: ssid) {
-                _ = runCommand("/usr/sbin/networksetup", ["-setairportnetwork", wifiDev, ssid, pass], capture: false)
+                var connected = false
+                if let net = targetNet, let iface = iface {
+                    if (try? iface.associate(to: net, password: pass)) != nil {
+                        connected = true
+                    }
+                }
+                if !connected {
+                    _ = runCommand("/usr/sbin/networksetup", ["-setairportnetwork", wifiDev, ssid, pass], capture: false)
+                }
             }
             DispatchQueue.main.async {
                 self?.connectingSSID = nil
